@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
 const path = require('path'), fs = require('fs');
 const { exportProject, detectHwEncoder, cancelActiveExport } = require('./exporter');
-app.setName('SarkoCut');
+app.setName('SarkoCut v6.5 Pro');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -30,7 +30,7 @@ app.whenReady().then(() => {
   markSession(false);
   const wa = screen.getPrimaryDisplay().workAreaSize;
   win = new BrowserWindow({ width: Math.min(1500, wa.width), height: Math.min(920, wa.height),
-    minWidth: 900, minHeight: 600, backgroundColor: '#101014', autoHideMenuBar: true,
+    minWidth: 900, minHeight: 600, title: 'SarkoCut v6.5 Pro', backgroundColor: '#0b0e13', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true } });
   win.maximize();
   win.loadFile(path.join(__dirname, 'index.html'));

@@ -130,6 +130,7 @@ function buildArgs(project, outFile, presetKey = '1080p') {
     if (c.hslSat) chain += `,hue=s=${(1+num(c.hslSat)/100).toFixed(3)}`;
     if (c.hslLight) chain += `,eq=brightness=${(num(c.hslLight)/400).toFixed(3)}`;
     if (c.enhance) chain += ',eq=contrast=1.12:saturation=1.15,unsharp=5:5:0.8:5:5:0';
+    if (c.retouch) chain += ',eq=brightness=0.015:contrast=1.06:saturation=1.14,unsharp=3:3:0.5:3:3:0';
     if (c.mask && c.mask!=='none' && !c.maskInvert) {
       if (c.mask==='circle') chain += `,crop=w='min(iw,ih)':h='min(iw,ih)',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
       else if (c.mask==='rectangle') chain += `,crop=w='iw*0.8':h='ih*0.8',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
@@ -138,7 +139,7 @@ function buildArgs(project, outFile, presetKey = '1080p') {
     if (c.scale && c.scale!==100) { const sc=Math.max(10,Math.min(300,num(c.scale,100)))/100;
       chain += `,scale=${Math.round(p.w*sc)}:${Math.round(p.h*sc)},crop=${p.w}:${p.h}:x='max(0,min(iw-ow,(iw-ow)/2+${Math.round(num(c.posX)/100*p.w)}))':y='max(0,min(ih-oh,(ih-oh)/2+${Math.round(num(c.posY)/100*p.h)}))',pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`; }
     if (c.opacity!==undefined && c.opacity<100) chain += `,format=rgba,colorchannelmixer=aa=${(num(c.opacity,100)/100).toFixed(2)},format=yuv420p`;
-    if (c.chroma) chain += `,chromakey=${hexColor(c.chromaColor||'#00ff00')}:${(0.05+num(c.chromaSim,30)/200).toFixed(3)}:0.05,format=yuva420p`;
+    if (c.chroma) chain += `,chromakey=${hexColor(c.chromaColor||'#00ff00')}:${(0.05+num(c.chromaSim,35)/200).toFixed(3)}:${(0.02+num(c.chromaShadow,20)/400).toFixed(3)},format=yuva420p`;
     chain += effectChain(c, p, d);
     chain += `[v${i}]`; fc.push(chain); vLabels.push(`v${i}`);
     if (c.hasAudio !== false && !c.muted) {

@@ -1,12 +1,12 @@
 {
   "name": "sarkocut",
-  "version": "6.1.0",
+  "version": "6.5.0",
   "description": "SarkoCut - professional timeline video editor by WOALID, 4K, no watermark",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node test/export-test.js",
-    "pack:win": "electron-packager . SarkoCut --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --icon=resources/icon.ico --app-version=6.1.0 --build-version=6.1.0 --win32metadata.CompanyName=WOALID --win32metadata.FileDescription=SarkoCut --win32metadata.OriginalFilename=SarkoCut.exe --win32metadata.ProductName=SarkoCut --win32metadata.InternalName=SarkoCut --ignore=dist --ignore=resources/ffmpeg.exe --ignore=resources/whisper --ignore=test --ignore='SarkoCut-.*\\.zip' --extra-resource=resources/ffmpeg.exe --extra-resource=resources/whisper",
+    "pack:win": "electron-packager . SarkoCut --platform=win32 --arch=x64 --out=dist --overwrite --prune=true --icon=resources/icon.ico --app-version=6.5.0 --build-version=6.5.0 --win32metadata.CompanyName=WOALID --win32metadata.FileDescription=SarkoCut --win32metadata.OriginalFilename=SarkoCut.exe --win32metadata.ProductName=SarkoCut --win32metadata.InternalName=SarkoCut --ignore=dist --ignore=resources/ffmpeg.exe --ignore=resources/whisper --ignore=test --ignore='SarkoCut-.*\\.zip' --extra-resource=resources/ffmpeg.exe --extra-resource=resources/whisper",
     "pack:linux": "electron-packager . SarkoCut --platform=linux --arch=x64 --out=dist --overwrite --prune=true --ignore=dist --ignore=resources/ffmpeg.exe --ignore=test --ignore=SarkoCut-Windows.zip --extra-resource=resources/ffmpeg.exe",
     "dist:win": "electron-builder --win nsis --x64"
   },
@@ -47,7 +47,7 @@
         }
       ],
       "icon": "resources/icon.ico",
-      "artifactName": "SarkoCut-Setup-6.1.0.exe",
+      "artifactName": "SarkoCut-Setup-6.5.0.exe",
       "publisherName": "WOALID",
       "signAndEditExecutable": false
     },
@@ -57,7 +57,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SarkoCut",
-      "artifactName": "SarkoCut-Setup-6.1.0.exe"
+      "artifactName": "SarkoCut-Setup-6.5.0.exe"
     }
   }
 }
