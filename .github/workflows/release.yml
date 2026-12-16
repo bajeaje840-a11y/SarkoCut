@@ -1,0 +1,70 @@
+name: Release SarkoCut v6.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+      - name: Download FFmpeg and make icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force resources | Out-Null
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl -Force
+          $ff = (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          Copy-Item $ff resources/ffmpeg.exe -Force
+          & $ff -y -i src/logo.webp -vf "scale=256:256" resources/icon.ico
+          if (-not (Test-Path resources/icon.ico)) { throw "icon.ico not created" }
+      - name: Download whisper.cpp and tiny model
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force resources/whisper | Out-Null
+          Invoke-WebRequest https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip -OutFile whisper.zip
+          Expand-Archive whisper.zip -DestinationPath whisper-dl -Force
+          $cli = Get-ChildItem whisper-dl -Recurse -Filter whisper-cli.exe | Select-Object -First 1
+          if (-not $cli) { throw "whisper-cli.exe not found in zip" }
+          Copy-Item $cli.FullName resources/whisper/ -Force
+          Get-ChildItem $cli.DirectoryName -Filter *.dll | Copy-Item -Destination resources/whisper/ -Force
+          Invoke-WebRequest https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin -OutFile resources/whisper/ggml-tiny.bin
+          Get-ChildItem resources/whisper | Format-Table Name, Length
+      - run: npm run pack:win
+      - name: Verify packaged app
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/SarkoCut-win32-x64/SarkoCut.exe)) { throw "SarkoCut.exe missing" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/ffmpeg.exe)) { throw "ffmpeg.exe missing in package" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/whisper-cli.exe)) { throw "whisper-cli.exe missing in package" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/ggml-tiny.bin)) { throw "ggml-tiny.bin missing in package" }
+      - name: Zip portable
+        shell: pwsh
+        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath SarkoCut-Windows-v6.zip -Force
+      - name: Install NSIS and build installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
+          if (-not (Test-Path SarkoCut-Setup-6.0.0.exe)) { throw "installer not created" }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v6.0.0
+          name: SarkoCut v6.0.0
+          body: |
+            Developed by WOALID
+
+            SarkoCut Windows video editor v6.0.0 — multi-track timeline, proxy preview for large/4K files, split/trim/move clips, text overlays, filters and transitions, auto captions, watermark-free export.
+
+            Download SarkoCut-Setup-6.0.0.exe (installer) or SarkoCut-Windows-v6.zip (portable).
+
+            The installer is unsigned: if Windows SmartScreen warns, click More info -> Run anyway.
+          files: |
+            SarkoCut-Setup-6.0.0.exe
+            SarkoCut-Windows-v6.zip
