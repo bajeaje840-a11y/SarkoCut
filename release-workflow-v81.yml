@@ -1,0 +1,93 @@
+name: Release SarkoCut v8.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml','src/**','package.json','installer.nsi']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+      - name: Download FFmpeg and make icon
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force resources | Out-Null
+          curl.exe -f -sS -L --retry 5 --retry-delay 5 -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip
+          if ($LASTEXITCODE -ne 0) { throw "ffmpeg download failed" }
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl -Force
+          $ff = (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          Copy-Item $ff resources/ffmpeg.exe -Force
+          & $ff -hide_banner -loglevel error -y -i src/logo.webp -frames:v 1 -vf "scale=256:256" resources/icon.ico
+          if ($LASTEXITCODE -ne 0) { throw "icon conversion failed" }
+          if (-not (Test-Path resources/icon.ico)) { throw "icon.ico not created" }
+      - name: Download whisper.cpp and tiny model
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force resources/whisper | Out-Null
+          curl.exe -f -sS -L --retry 5 --retry-delay 5 -o whisper.zip https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip
+          if ($LASTEXITCODE -ne 0) { throw "whisper download failed" }
+          Expand-Archive whisper.zip -DestinationPath whisper-dl -Force
+          $cli = Get-ChildItem whisper-dl -Recurse -Filter whisper-cli.exe | Select-Object -First 1
+          if (-not $cli) { throw "whisper-cli.exe not found in zip" }
+          Copy-Item $cli.FullName resources/whisper/ -Force
+          Get-ChildItem $cli.DirectoryName -Filter *.dll | Copy-Item -Destination resources/whisper/ -Force
+          curl.exe -f -sS -L --retry 5 --retry-delay 5 -o resources/whisper/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          if ($LASTEXITCODE -ne 0) { throw "model download failed" }
+          Get-ChildItem resources/whisper | Format-Table Name, Length
+      - name: Package Windows app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          npm run pack:win
+          if ($LASTEXITCODE -ne 0) { throw "pack:win failed" }
+      - name: Verify packaged app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if (-not (Test-Path dist/SarkoCut-win32-x64/SarkoCut.exe)) { throw "SarkoCut.exe missing" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/ffmpeg.exe)) { throw "ffmpeg.exe missing in package" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/whisper-cli.exe)) { throw "whisper-cli.exe missing in package" }
+          if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/ggml-tiny.bin)) { throw "ggml-tiny.bin missing in package" }
+      - name: Zip portable
+        shell: pwsh
+        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath SarkoCut-Windows-v8.1.zip -Force
+      - name: Install NSIS and build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $PSNativeCommandUseErrorActionPreference = $false
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
+          if (-not (Test-Path SarkoCut-Setup-8.1.0.exe)) { throw "installer not created" }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v8.1.0
+          name: SarkoCut v8.0 Pro Studio (v8.1.0)
+          body: |
+            Developed by WOALID
+
+            SarkoCut v8.0 Pro Studio (8.1.0) Windows video editor — multi-track timeline, proxy preview for large/4K files, split/trim/move clips, text overlays, filters and transitions, auto captions, text-to-speech, scene detection, project snapshots/archive, second-display preview, screen capture, watermark-free export.
+
+            Download SarkoCut-Setup-8.1.0.exe (installer) or SarkoCut-Windows-v8.1.zip (portable).
+
+            The installer is unsigned: if Windows SmartScreen warns, click More info -> Run anyway.
+          files: |
+            SarkoCut-Setup-8.1.0.exe
+            SarkoCut-Windows-v8.1.zip

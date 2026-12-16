@@ -1,9 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, screen, shell, session, desktopCapturer } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, session, desktopCapturer, safeStorage } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), https = require('https');
 const { spawn, execFile } = require('child_process');
 const { exportProject, detectHwEncoder, cancelActiveExport } = require('./exporter');
 const APP_NAME = 'SarkoCut v8.0 Pro Studio';
-const APP_VERSION = '8.0.0';
+const APP_VERSION = '8.1.0';
 app.setName(APP_NAME);
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
@@ -510,6 +510,42 @@ ipcMain.handle('open-preview-window', () => {
   previewWin.on('closed', () => { previewWin = null; });
   return { ok: true, reused: false, externalDisplay: !!other, displayId: (other || primary).id };
 });
+
+/* ---------- v8.1 AI API Connections (BYOK) ---------- */
+const aiapi = require('./aiapi');
+let aiStore = null;
+function getAiStore() {
+  if (!aiStore) {
+    const canEncrypt = safeStorage && safeStorage.isEncryptionAvailable && safeStorage.isEncryptionAvailable();
+    aiStore = new aiapi.ProfileStore(
+      path.join(app.getPath('userData'), 'ai-api-profiles.json'),
+      canEncrypt ? (k => safeStorage.encryptString(k).toString('base64')) : null,
+      canEncrypt ? (b => safeStorage.decryptString(Buffer.from(b, 'base64'))) : null);
+  }
+  return aiStore;
+}
+function aiOutDir() { return path.join(app.getPath('userData'), 'ai-generated'); }
+ipcMain.handle('ai-profiles-list', () => getAiStore().list());
+ipcMain.handle('ai-profiles-save', (e, profile) => getAiStore().save(profile || {}));
+ipcMain.handle('ai-profiles-delete', (e, id) => getAiStore().remove(id));
+ipcMain.handle('ai-profiles-active', (e, kind, id) => getAiStore().setActive(kind, id));
+ipcMain.handle('ai-test', async (e, profile) => {
+  const store = getAiStore();
+  const rec = profile && profile.id ? store.resolve(profile.kind, profile.id) : null;
+  const merged = { ...(rec || {}), ...(profile || {}) };
+  if (!merged.apiKey && rec) merged.apiKey = rec.apiKey;
+  return aiapi.testConnection(merged);
+});
+ipcMain.handle('ai-models', async (e, kind, id) =>
+  aiapi.fetchModels(getAiStore().resolve(kind, id)));
+ipcMain.handle('ai-tts', async (e, profileId, req) =>
+  aiapi.generateTTS(getAiStore().resolve('voice', profileId), req || {}, aiOutDir()));
+ipcMain.handle('ai-video-start', async (e, profileId, req) =>
+  aiapi.startVideo(getAiStore().resolve('video', profileId), req || {}));
+ipcMain.handle('ai-video-poll', async (e, profileId, jobId) =>
+  aiapi.pollVideo(getAiStore().resolve('video', profileId), jobId, aiOutDir()));
+ipcMain.handle('ai-video-cancel', (e, jobId) => aiapi.cancelVideo(jobId));
+
 ipcMain.handle('save-text-file', async (e, name, content) => {
   const safe = String(name || 'sarkocut.txt').replace(/[^\w.\- ]+/g, '_');
   const ext = (path.extname(safe) || '.txt').slice(1);

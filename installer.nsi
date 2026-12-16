@@ -1,17 +1,17 @@
-; SarkoCut v8.0 Pro Studio 8.0.0 installer — Developed by WOALID
+; SarkoCut v8.0 Pro Studio 8.1.0 installer — Developed by WOALID
 Unicode True
 !include "MUI2.nsh"
 Name "SarkoCut v8.0 Pro Studio"
-OutFile "SarkoCut-Setup-8.0.0.exe"
+OutFile "SarkoCut-Setup-8.1.0.exe"
 InstallDir "$LOCALAPPDATA\Programs\SarkoCut"
 InstallDirRegKey HKCU "Software\SarkoCut" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-VIProductVersion "8.0.0.0"
+VIProductVersion "8.1.0.0"
 VIAddVersionKey "ProductName" "SarkoCut v8.0 Pro Studio"
 VIAddVersionKey "CompanyName" "WOALID"
 VIAddVersionKey "FileDescription" "SarkoCut v8.0 Pro Studio Setup"
-VIAddVersionKey "FileVersion" "8.0.0"
+VIAddVersionKey "FileVersion" "8.1.0"
 VIAddVersionKey "LegalCopyright" "WOALID"
 !define MUI_ICON "resources\icon.ico"
 !define MUI_UNICON "resources\icon.ico"
@@ -34,7 +34,7 @@ Section "SarkoCut v8.0 Pro Studio" SecMain
   CreateShortcut "$SMPROGRAMS\SarkoCut\SarkoCut v8.0 Pro Studio.lnk" "$INSTDIR\SarkoCut.exe" "" "$INSTDIR\SarkoCut.exe" 0
   CreateShortcut "$SMPROGRAMS\SarkoCut\Uninstall SarkoCut v8.0 Pro Studio.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "DisplayName" "SarkoCut v8.0 Pro Studio"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "DisplayVersion" "8.0.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "DisplayVersion" "8.1.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "Publisher" "WOALID"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "UninstallString" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SarkoCut" "DisplayIcon" "$INSTDIR\SarkoCut.exe"

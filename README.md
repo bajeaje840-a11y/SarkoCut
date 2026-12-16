@@ -1,10 +1,10 @@
-# SarkoCut v8.0 Pro Studio (8.0.0) — Developed by WOALID
+# SarkoCut v8.0 Pro Studio (8.1.0) — Developed by WOALID
 
 Professional timeline video editor for Windows 10/11 64-bit (original implementation, CapCut-inspired workflow — no CapCut code/assets/branding). Edit iPhone 4K/HEVC video, export with **no watermark**.
 
 ## Install / Run
-- **Installer:** run `SarkoCut-Setup-8.0.0.exe` — creates Desktop + Start Menu shortcuts.
-- **Portable:** extract `SarkoCut-Windows-v8.0.zip`, double-click `SarkoCut.exe`.
+- **Installer:** run `SarkoCut-Setup-8.1.0.exe` — creates Desktop + Start Menu shortcuts.
+- **Portable:** extract `SarkoCut-Windows-v8.1.zip`, double-click `SarkoCut.exe`.
 - Unsigned build: SmartScreen → More info → Run anyway.
 - Fully self-contained: FFmpeg and the offline Whisper caption engine + tiny model are bundled. No internet, Python, or FFmpeg install needed.
 
@@ -26,7 +26,7 @@ Professional timeline video editor for Windows 10/11 64-bit (original implementa
 - Text-to-speech voices depend on the voices installed in your operating system; on Linux it needs `espeak-ng` installed
 
 ## Updates
-Every future SarkoCut update is pushed to this GitHub repository (bajeaje840-a11y/SarkoCut, main branch). The in-app update check reads the latest GitHub release (v8.0.0 is the current version).
+Every future SarkoCut update is pushed to this GitHub repository (bajeaje840-a11y/SarkoCut, main branch). The in-app update check reads the latest GitHub release (v8.1.0 is the current version).
 
 ## Build
 `npm install && npm run pack:win` (portable) or `npm run dist:win` (NSIS installer).

@@ -39,4 +39,15 @@ contextBridge.exposeInMainWorld('api', {
   postExportAction: action => ipcRenderer.invoke('post-export-action', action),
   openPreviewWindow: () => ipcRenderer.invoke('open-preview-window'),
   saveTextFile: (name, content) => ipcRenderer.invoke('save-text-file', name, content),
+  // v8.1 AI API Connections (BYOK)
+  aiProfilesList: () => ipcRenderer.invoke('ai-profiles-list'),
+  aiProfilesSave: profile => ipcRenderer.invoke('ai-profiles-save', profile),
+  aiProfilesDelete: id => ipcRenderer.invoke('ai-profiles-delete', id),
+  aiProfilesActive: (kind, id) => ipcRenderer.invoke('ai-profiles-active', kind, id),
+  aiTest: profile => ipcRenderer.invoke('ai-test', profile),
+  aiModels: (kind, id) => ipcRenderer.invoke('ai-models', kind, id),
+  aiTts: (profileId, req) => ipcRenderer.invoke('ai-tts', profileId, req),
+  aiVideoStart: (profileId, req) => ipcRenderer.invoke('ai-video-start', profileId, req),
+  aiVideoPoll: (profileId, jobId) => ipcRenderer.invoke('ai-video-poll', profileId, jobId),
+  aiVideoCancel: jobId => ipcRenderer.invoke('ai-video-cancel', jobId),
 });
