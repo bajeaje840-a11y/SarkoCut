@@ -1,4 +1,4 @@
-name: Release SarkoCut v8.0.0
+name: Release SarkoCut v8.1.0
 on:
   push:
     branches: [main]
@@ -49,25 +49,25 @@ jobs:
           if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/ggml-tiny.bin)) { throw "ggml-tiny.bin missing in package" }
       - name: Zip portable
         shell: pwsh
-        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath SarkoCut-Windows-v8.0.zip -Force
+        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath SarkoCut-Windows-v8.1.zip -Force
       - name: Install NSIS and build installer
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
-          if (-not (Test-Path SarkoCut-Setup-8.0.0.exe)) { throw "installer not created" }
+          if (-not (Test-Path SarkoCut-Setup-8.1.0.exe)) { throw "installer not created" }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v8.0.0
-          name: SarkoCut v8.0.0
+          tag_name: v8.1.0
+          name: SarkoCut v8.1.0
           body: |
             Developed by WOALID
 
-            SarkoCut Windows video editor v8.0.0 — multi-track timeline, proxy preview for large/4K files, split/trim/move clips, text overlays, filters and transitions, auto captions, watermark-free export.
+            SarkoCut Windows video editor v8.1.0 — multi-track timeline, proxy preview for large/4K files, split/trim/move clips, text overlays, filters and transitions, auto captions, watermark-free export.
 
-            Download SarkoCut-Setup-8.0.0.exe (installer) or SarkoCut-Windows-v8.0.zip (portable).
+            Download SarkoCut-Setup-8.1.0.exe (installer) or SarkoCut-Windows-v8.1.zip (portable).
 
             The installer is unsigned: if Windows SmartScreen warns, click More info -> Run anyway.
           files: |
-            SarkoCut-Setup-8.0.0.exe
-            SarkoCut-Windows-v8.0.zip
+            SarkoCut-Setup-8.1.0.exe
+            SarkoCut-Windows-v8.1.zip
