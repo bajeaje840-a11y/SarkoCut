@@ -2,7 +2,7 @@ name: Release SarkoCut v6.5.0
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release.yml']
+    paths: ['.github/workflows/release.yml', 'src/**', 'package.json', 'installer.nsi']
   workflow_dispatch:
 permissions:
   contents: write
