@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-installer/
+*.zip
+*.exe
+resources/ffmpeg.exe
+resources/whisper/
+test/*.mp4
+test/*.mp3
+test/*.jpg
