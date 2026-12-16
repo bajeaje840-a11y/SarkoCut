@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
+// SarkoCut v8.0 Pro Studio (8.0.0) renderer API (window.api).
 contextBridge.exposeInMainWorld('api', {
+  // Existing API (unchanged)
   importMedia: () => ipcRenderer.invoke('import-media'),
   saveProject: j => ipcRenderer.invoke('save-project', j),
   openProject: () => ipcRenderer.invoke('open-project'),
@@ -10,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   onProgress: cb => ipcRenderer.on('export-progress', (e, pct) => cb(pct)),
   importSubtitle: () => ipcRenderer.invoke('import-subtitle'),
   saveAsset: (dataUrl, name) => ipcRenderer.invoke('save-asset', dataUrl, name),
+  saveBinaryAsset: (data, name) => ipcRenderer.invoke('save-asset', data, name),
   chooseFolder: () => ipcRenderer.invoke('choose-folder'),
   crashCheck: () => ipcRenderer.invoke('crash-check'),
   hwEncoder: codec => ipcRenderer.invoke('hw-encoder', codec),
@@ -18,4 +21,22 @@ contextBridge.exposeInMainWorld('api', {
   cancelExport: () => ipcRenderer.invoke('cancel-export'),
   showInFolder: f => ipcRenderer.invoke('show-in-folder', f),
   openPath: f => ipcRenderer.invoke('open-path', f),
+  // v8.0 Pro Studio additions
+  systemStats: () => ipcRenderer.invoke('system-stats'),
+  cacheInfo: () => ipcRenderer.invoke('cache-info'),
+  clearCache: which => ipcRenderer.invoke('clear-cache', which),
+  saveSnapshot: json => ipcRenderer.invoke('save-snapshot', json),
+  listSnapshots: () => ipcRenderer.invoke('list-snapshots'),
+  readSnapshot: file => ipcRenderer.invoke('read-snapshot', file),
+  addRecentProject: entry => ipcRenderer.invoke('add-recent-project', entry),
+  listRecentProjects: () => ipcRenderer.invoke('list-recent-projects'),
+  recentProjectsAdd: entry => ipcRenderer.invoke('add-recent-project', entry),
+  recentProjectsList: () => ipcRenderer.invoke('list-recent-projects'),
+  tts: (text, lang, voiceName) => ipcRenderer.invoke('tts', text, lang, voiceName),
+  sceneDetect: (file, threshold) => ipcRenderer.invoke('scene-detect', file, threshold),
+  collectArchive: (projectJson, dir) => ipcRenderer.invoke('collect-archive', projectJson, dir),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  postExportAction: action => ipcRenderer.invoke('post-export-action', action),
+  openPreviewWindow: () => ipcRenderer.invoke('open-preview-window'),
+  saveTextFile: (name, content) => ipcRenderer.invoke('save-text-file', name, content),
 });
