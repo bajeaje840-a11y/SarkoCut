@@ -1,4 +1,4 @@
-name: Release SarkoCut v8.1.0
+name: Release SarkoCut
 on:
   push:
     branches: [main]
@@ -6,11 +6,28 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Read version from package.json
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if (-not $version) { throw "version not found in package.json" }
+          $parts = $version -split '\.'
+          if ($parts.Count -lt 2) { throw "unexpected version in package.json: $version" }
+          $short = "$($parts[0]).$($parts[1])"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "short=$short"
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+          Add-Content -Path $env:GITHUB_ENV -Value "SHORT_VERSION=$short"
+          Write-Host "SarkoCut version $version (short $short)"
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install
@@ -29,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force resources/whisper | Out-Null
-          curl.exe -L --retry 5 --retry-delay 5 -o whisper.zip https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip
+          curl.exe -L --retry 5 --retry-delay 5 -o whisper.zip https://github.com/ggml-org/whisper.cpp/releases/download/v1.7.4/whisper-bin-x64.zip
           if ($LASTEXITCODE -ne 0) { throw "whisper download failed" }
           Expand-Archive whisper.zip -DestinationPath whisper-dl -Force
           $cli = Get-ChildItem whisper-dl -Recurse -Filter whisper-cli.exe | Select-Object -First 1
@@ -49,25 +66,28 @@ jobs:
           if (-not (Test-Path dist/SarkoCut-win32-x64/resources/whisper/ggml-tiny.bin)) { throw "ggml-tiny.bin missing in package" }
       - name: Zip portable
         shell: pwsh
-        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath SarkoCut-Windows-v8.1.zip -Force
+        run: Compress-Archive -Path dist/SarkoCut-win32-x64 -DestinationPath "SarkoCut-Windows-v$env:SHORT_VERSION.zip" -Force
       - name: Install NSIS and build installer
         shell: pwsh
         run: |
           choco install nsis -y --no-progress
+          $nsi = Get-Content installer.nsi -Raw
+          $nsi = $nsi -replace 'OutFile "SarkoCut-Setup-[^"]+\.exe"', ('OutFile "SarkoCut-Setup-' + $env:VERSION + '.exe"')
+          $nsi = $nsi -replace 'VIProductVersion "[^"]+"', ('VIProductVersion "' + $env:VERSION + '.0"')
+          $nsi = $nsi -replace '(VIAddVersionKey "FileVersion" )"[^"]+"', ('$1"' + $env:VERSION + '"')
+          Set-Content installer.nsi $nsi -Encoding utf8
           & "C:\Program Files (x86)\NSIS\makensis.exe" installer.nsi
-          if (-not (Test-Path SarkoCut-Setup-8.1.0.exe)) { throw "installer not created" }
+          if (-not (Test-Path "SarkoCut-Setup-$env:VERSION.exe")) { throw "installer not created" }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v8.1.0
-          name: SarkoCut v8.1.0
+          tag_name: v${{ steps.version.outputs.version }}
+          name: SarkoCut v${{ steps.version.outputs.version }}
           body: |
             Developed by WOALID
-
-            SarkoCut Windows video editor v8.1.0 — multi-track timeline, proxy preview for large/4K files, split/trim/move clips, text overlays, filters and transitions, auto captions, watermark-free export.
-
-            Download SarkoCut-Setup-8.1.0.exe (installer) or SarkoCut-Windows-v8.1.zip (portable).
-
+            SarkoCut Windows video editor v${{ steps.version.outputs.version }} — multi-track timeline, proxy preview for large/4K files, split & trim, effects, transitions, auto captions, export presets and watermark-free export.
+            Download SarkoCut-Setup-${{ steps.version.outputs.version }}.exe (installer) or SarkoCut-Windows-v${{ steps.version.outputs.short }}.zip (portable).
             The installer is unsigned: if Windows SmartScreen warns, click More info -> Run anyway.
+          fail_on_unmatched_files: true
           files: |
-            SarkoCut-Setup-8.1.0.exe
-            SarkoCut-Windows-v8.1.zip
+            SarkoCut-Setup-${{ steps.version.outputs.version }}.exe
+            SarkoCut-Windows-v${{ steps.version.outputs.short }}.zip
