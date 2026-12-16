@@ -1,6 +1,6 @@
-const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell } = require('electron');
 const path = require('path'), fs = require('fs');
-const { exportProject, detectHwEncoder } = require('./exporter');
+const { exportProject, detectHwEncoder, cancelActiveExport } = require('./exporter');
 app.setName('SarkoCut');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
@@ -140,3 +140,7 @@ ipcMain.handle('save-asset', async (e, dataUrl, name) => {
   fs.writeFileSync(out, Buffer.from(b64, 'base64'));
   return out;
 });
+
+ipcMain.handle('cancel-export', () => cancelActiveExport());
+ipcMain.handle('show-in-folder', (e, file) => { if (file) shell.showItemInFolder(file); return !!file; });
+ipcMain.handle('open-path', async (e, file) => file ? shell.openPath(file) : 'no file');

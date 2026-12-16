@@ -5,8 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const PRESETS = {
-  '4k':    { w: 3840, h: 2160, crf: 18, label: '4K UHD' },
-  '1080p': { w: 1920, h: 1080, crf: 20, label: '1080p Full HD' },
+  '4k':    { w: 3840, h: 2160, crf: 16, label: '4K UHD' },
+  '1080p': { w: 1920, h: 1080, crf: 18, label: '1080p Full HD' },
   '720p':  { w: 1280, h: 720,  crf: 22, label: '720p HD' },
   'vertical': { w: 1080, h: 1920, crf: 20, label: '9:16 Vertical 1080p' },
   'square':   { w: 1080, h: 1080, crf: 20, label: '1:1 Square' },
@@ -34,6 +34,9 @@ const XFADE = { fade:'fade', dissolve:'dissolve', wipe:'wipeleft', wipeR:'wiperi
 const esc = s => String(s).replace(/\\/g,'\\\\').replace(/:/g,'\\:').replace(/'/g,"\\'").replace(/%/g,'\\%');
 const clipDur = c => Math.max(0.1, ((c.out ?? c.duration) - (c.in || 0)) / (c.speed || 1));
 const num = (v, d=0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+const hexColor = v => { let h = String(v || 'ffffff').replace('#','').replace(/^0x/i,'');
+  if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map(c => c + c).join('');
+  return '0x' + (/^[0-9a-f]{6}$/i.test(h) ? h : 'ffffff'); };
 
 function fontFile() {
   const candidates = process.platform === 'win32'
@@ -97,16 +100,17 @@ function buildArgs(project, outFile, presetKey = '1080p') {
     let chain;
     if (c.freeze) {
       chain = `[${i}:v]trim=start=${start}:end=${start+0.05},setpts=PTS-STARTPTS,` +
-        `scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg},setsar=1,fps=${opts.fps||30},` +
+        `scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg},setsar=1,fps=${opts.fps||30},` +
         `tpad=stop_mode=clone:stop_duration=${d.toFixed(3)},trim=end=${d.toFixed(3)},format=yuv420p`;
     } else {
       chain = `[${i}:v]trim=start=${start}:end=${end},setpts=(PTS-STARTPTS)/${sp}` +
         (c.reverse ? ',reverse' : '') +
-        `,scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg},setsar=1,fps=${opts.fps||30},format=yuv420p`;
+        `,scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg},setsar=1,fps=${opts.fps||30}` +
+        ((c.w && c.h && (c.w < p.w || c.h < p.h)) ? ',unsharp=5:5:0.65:5:5:0.25' : '') + ',format=yuv420p';
     }
     if (c.flipH) chain += ',hflip';
     if (c.flipV) chain += ',vflip';
-    if (c.rotation) chain += `,rotate=${num(c.rotation)}*PI/180:ow=rotw(${num(c.rotation)}*PI/180):oh=roth(${num(c.rotation)}*PI/180),scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
+    if (c.rotation) chain += `,rotate=${num(c.rotation)}*PI/180:ow=rotw(${num(c.rotation)}*PI/180):oh=roth(${num(c.rotation)}*PI/180),scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
     const f = FILTERS[c.filter || 'none']; if (f) chain += ',' + f;
     const adj = [];
     if (c.brightness) adj.push(`brightness=${num(c.brightness)}`);
@@ -127,14 +131,14 @@ function buildArgs(project, outFile, presetKey = '1080p') {
     if (c.hslLight) chain += `,eq=brightness=${(num(c.hslLight)/400).toFixed(3)}`;
     if (c.enhance) chain += ',eq=contrast=1.12:saturation=1.15,unsharp=5:5:0.8:5:5:0';
     if (c.mask && c.mask!=='none' && !c.maskInvert) {
-      if (c.mask==='circle') chain += `,crop=w='min(iw,ih)':h='min(iw,ih)',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
-      else if (c.mask==='rectangle') chain += `,crop=w='iw*0.8':h='ih*0.8',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
-      else if (c.mask==='linear') chain += `,crop=w='iw':h='ih*0.7':x=0:y=0,scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
+      if (c.mask==='circle') chain += `,crop=w='min(iw,ih)':h='min(iw,ih)',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
+      else if (c.mask==='rectangle') chain += `,crop=w='iw*0.8':h='ih*0.8',scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
+      else if (c.mask==='linear') chain += `,crop=w='iw':h='ih*0.7':x=0:y=0,scale=${p.w}:${p.h}:force_original_aspect_ratio=decrease:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int,pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`;
     }
     if (c.scale && c.scale!==100) { const sc=Math.max(10,Math.min(300,num(c.scale,100)))/100;
       chain += `,scale=${Math.round(p.w*sc)}:${Math.round(p.h*sc)},crop=${p.w}:${p.h}:x='max(0,min(iw-ow,(iw-ow)/2+${Math.round(num(c.posX)/100*p.w)}))':y='max(0,min(ih-oh,(ih-oh)/2+${Math.round(num(c.posY)/100*p.h)}))',pad=${p.w}:${p.h}:(ow-iw)/2:(oh-ih)/2:color=${bg}`; }
     if (c.opacity!==undefined && c.opacity<100) chain += `,format=rgba,colorchannelmixer=aa=${(num(c.opacity,100)/100).toFixed(2)},format=yuv420p`;
-    if (c.chroma) chain += `,chromakey=${String(c.chromaColor||'#00ff00').replace('#','0x')}:${(0.05+num(c.chromaSim,30)/200).toFixed(3)}:0.05,format=yuva420p`;
+    if (c.chroma) chain += `,chromakey=${hexColor(c.chromaColor||'#00ff00')}:${(0.05+num(c.chromaSim,30)/200).toFixed(3)}:0.05,format=yuva420p`;
     chain += effectChain(c, p, d);
     chain += `[v${i}]`; fc.push(chain); vLabels.push(`v${i}`);
     if (c.hasAudio !== false && !c.muted) {
@@ -186,9 +190,9 @@ function buildArgs(project, outFile, presetKey = '1080p') {
     if (t.anim === 'fade') alpha = `:alpha='if(lt(t,${st+0.5}),(t-${st})/0.5,if(gt(t,${en-0.5}),(${en}-t)/0.5,1))'`;
     if (t.anim === 'slideUp') y = `(h-text_h)*${yPct.toFixed(3)}+if(lt(t,${st+0.5}),(1-(t-${st})/0.5)*60,0)`;
     if (t.anim === 'pop') alpha = `:alpha='if(lt(t,${st+0.25}),(t-${st})/0.25,1)'`;
-    const box = t.bg ? `:box=1:boxcolor=${esc(String(t.bg).replace('#','0x'))}@0.65:boxborderw=14` : '';
+    const box = t.bg ? `:box=1:boxcolor=${hexColor(t.bg)}@0.65:boxborderw=14` : '';
     fc.push(`[${vOut}]drawtext=${font ? `fontfile='${esc(font)}':` : ''}text='${esc(t.text)}':fontsize=${size}` +
-      `:fontcolor=${esc(String(t.color || 'white').replace('#','0x'))}:borderw=${t.stroke===false?0:3}:bordercolor=black` +
+      `:fontcolor=${hexColor(t.color || 'ffffff')}:borderw=${t.stroke===false?0:3}:bordercolor=black` +
       `${box}:x='${x}':y='${y}'${alpha}:enable='between(t,${st},${en})'[vt${i}]`);
     vOut = `vt${i}`;
   });
@@ -222,19 +226,26 @@ function buildArgs(project, outFile, presetKey = '1080p') {
   if (aOut) args.push('-map', `[${aOut}]`, '-c:a', 'aac', '-b:a', '192k');
   const enc = opts.encoder || (opts.codec === 'hevc' ? 'libx265' : 'libx264');
   args.push('-c:v', enc);
-  if (enc.startsWith('libx')) args.push('-preset', 'medium');
+  if (enc.startsWith('libx')) args.push('-preset', p.w>=3840 ? 'slow' : 'medium', '-profile:v', 'high');
   else if (enc.includes('nvenc')) args.push('-preset', 'p5', '-rc', 'vbr');
   else if (enc.includes('qsv')) args.push('-preset', 'medium');
   else if (enc.includes('amf')) args.push('-quality', 'balanced');
   if (opts.bitrate > 0) args.push('-b:v', opts.bitrate + 'M', '-maxrate', opts.bitrate + 'M', '-bufsize', (opts.bitrate*2) + 'M');
-  else if (enc.startsWith('libx')) args.push('-crf', String(p.crf));
-  else args.push('-b:v', (p.w>=3840?45:p.w>=1920?16:p.w>=1280?8:4)+'M');
+  else if (enc.startsWith('libx')) {
+    args.push('-crf', String(p.crf));
+    if (p.w >= 3840) args.push('-maxrate', '50M', '-bufsize', '100M');
+    else if (p.w >= 1920) args.push('-maxrate', '25M', '-bufsize', '50M');
+  }
+  else args.push('-b:v', (p.w>=3840?45:p.w>=1920?20:p.w>=1280?10:5)+'M', '-maxrate', (p.w>=3840?50:p.w>=1920?25:12)+'M', '-bufsize', (p.w>=3840?100:50)+'M');
   args.push('-pix_fmt', 'yuv420p', '-r', String(opts.fps || 30), '-t', totalDur.toFixed(3),
     '-movflags', '+faststart', outFile);
   return { args, duration: totalDur };
 }
 
 let hwCache = null;
+const activeProcs = new Set();
+let exportCancelled = false;
+function cancelActiveExport(){ exportCancelled = true; let n=0; for(const pr of activeProcs){ try{pr.kill('SIGTERM'); n++;}catch(e){} } return n; }
 function probeEncoder(ffmpegPath, enc) {
   return new Promise(res => {
     const proc = spawn(ffmpegPath || 'ffmpeg',
@@ -258,17 +269,21 @@ async function detectHwEncoder(ffmpegPath, codec) {
 function runExport(project, outFile, presetKey, ffmpegPath, onProgress) {
   return new Promise((resolve, reject) => {
     let built; try { built = buildArgs(project, outFile, presetKey); } catch (e) { return reject(e); }
+    exportCancelled = false;
     const proc = spawn(ffmpegPath || 'ffmpeg', built.args);
+    activeProcs.add(proc);
     let err = '';
     proc.stderr.on('data', d => {
       err += d;
       const m = String(d).match(/time=(\d+):(\d+):([\d.]+)/);
       if (m && onProgress) onProgress(Math.min(99, Math.round(((+m[1])*3600+(+m[2])*60+(+m[3])) / built.duration * 100)));
     });
-    proc.on('error', reject);
-    proc.on('close', code => code === 0 && fs.existsSync(outFile)
-      ? resolve({ outFile, size: fs.statSync(outFile).size, encoder: (presetKey&&presetKey.encoder)||'cpu' })
-      : reject(new Error('FFmpeg export failed: ' + err.slice(-800))));
+    proc.on('error', e => { activeProcs.delete(proc); reject(exportCancelled ? new Error('Export cancelled') : e); });
+    proc.on('close', code => { activeProcs.delete(proc);
+      if (exportCancelled) return reject(new Error('Export cancelled'));
+      return code === 0 && fs.existsSync(outFile)
+        ? resolve({ outFile, size: fs.statSync(outFile).size, encoder: (presetKey&&presetKey.encoder)||'cpu' })
+        : reject(new Error('FFmpeg export failed: ' + err.slice(-800))); });
   });
 }
 async function exportProject(project, outFile, presetKey, ffmpegPath, onProgress) {
@@ -285,4 +300,4 @@ async function exportProject(project, outFile, presetKey, ffmpegPath, onProgress
     throw e;
   }
 }
-module.exports = { PRESETS, FILTERS, XFADE, buildArgs, exportProject, clipDur, detectHwEncoder };
+module.exports = { PRESETS, FILTERS, XFADE, buildArgs, exportProject, clipDur, detectHwEncoder, cancelActiveExport };

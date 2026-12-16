@@ -15,4 +15,7 @@ contextBridge.exposeInMainWorld('api', {
   hwEncoder: codec => ipcRenderer.invoke('hw-encoder', codec),
   transcribe: (p, lang) => ipcRenderer.invoke('transcribe', p, lang),
   onCaptionProgress: cb => ipcRenderer.on('caption-progress', (e, pct) => cb(pct)),
+  cancelExport: () => ipcRenderer.invoke('cancel-export'),
+  showInFolder: f => ipcRenderer.invoke('show-in-folder', f),
+  openPath: f => ipcRenderer.invoke('open-path', f),
 });

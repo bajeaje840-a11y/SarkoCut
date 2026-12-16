@@ -1,9 +1,9 @@
-# SarkoCut 6.0.0 — Developed by WOALID
+# SarkoCut 6.1.0 — Developed by WOALID
 
 Professional timeline video editor for Windows 10/11 64-bit (original implementation, CapCut-inspired workflow — no CapCut code/assets/branding). Edit iPhone 4K/HEVC video, export with **no watermark**.
 
 ## Install / Run
-- **Installer:** run `SarkoCut-Setup-6.0.0.exe` — creates Desktop + Start Menu shortcuts.
+- **Installer:** run `SarkoCut-Setup-6.1.0.exe` — creates Desktop + Start Menu shortcuts.
 - **Portable:** extract `SarkoCut-Windows-v6.zip`, double-click `SarkoCut.exe`.
 - Unsigned build: SmartScreen → More info → Run anyway.
 - Fully self-contained: FFmpeg and the offline Whisper caption engine + tiny model are bundled. No internet, Python, or FFmpeg install needed.
