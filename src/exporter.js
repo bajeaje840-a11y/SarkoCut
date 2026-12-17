@@ -16,9 +16,9 @@ const os = require('os');
 const path = require('path');
 
 const PRESETS = {
-  '4k':    { w: 3840, h: 2160, crf: 16, label: '4K UHD' },
+  '4k':    { w: 3840, h: 2160, crf: 18, label: '4K UHD' },
   '1080p': { w: 1920, h: 1080, crf: 18, label: '1080p Full HD' },
-  '720p':  { w: 1280, h: 720,  crf: 22, label: '720p HD' },
+  '720p':  { w: 1280, h: 720,  crf: 20, label: '720p HD' },
   'vertical': { w: 1080, h: 1920, crf: 20, label: '9:16 Vertical 1080p' },
   'square':   { w: 1080, h: 1080, crf: 20, label: '1:1 Square' },
   'portrait45': { w: 1080, h: 1350, crf: 20, label: '4:5 Portrait' },
@@ -555,8 +555,8 @@ function buildArgs(project, outFile, presetKey = '1080p') {
   args.push('-filter_complex', fc.join(';'));
   if (opts.audioOnly) {
     if (aOut) args.push('-map', `[${aOut}]`);
-    args.push('-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-t', totalDur.toFixed(3), outFile);
-    return { args, duration: totalDur, format, outFile };
+    args.push('-vn', '-c:a', 'libmp3lame', '-b:a', '320k', '-ar', '48000', '-metadata', 'title=' + (opts.name || 'SarkoCut Export'), '-metadata', 'artist=WOALID', '-metadata', 'comment=Exported with SarkoCut - Developed by WOALID', '-id3v2_version', '3', '-t', totalDur.toFixed(3), outFile);
+    return { args, duration: totalDur, format, outFile, w: p.w, h: p.h, fps, audioOnly: true };
   }
   if (format === 'gif') {
     args.push('-map', `[${vOut}]`, '-an', '-loop', '0', '-t', totalDur.toFixed(3), outFile);
@@ -581,24 +581,32 @@ function buildArgs(project, outFile, presetKey = '1080p') {
   const enc = opts.encoder || (opts.codec === 'hevc' ? 'libx265' : 'libx264');
   args.push('-c:v', enc);
   if (enc.startsWith('libx')) args.push('-preset', p.w>=3840 ? 'slow' : 'medium', '-profile:v', 'high');
-  else if (enc.includes('nvenc')) args.push('-preset', 'p5', '-rc', 'vbr');
+  else if (enc.includes('nvenc')) args.push('-preset', 'p5', '-tune', 'hq', '-rc', 'vbr');
   else if (enc.includes('qsv')) args.push('-preset', 'medium');
   else if (enc.includes('amf')) args.push('-quality', 'balanced');
   // targetMB (MiB) -> video bitrate, reserving 192k for audio when present
   const targetBps = num(opts.targetMB) > 0
     ? Math.max(100000, Math.floor(num(opts.targetMB) * 1024 * 1024 * 8 / Math.max(0.1, totalDur)) - (aOut ? 192000 : 0))
     : 0;
+  // Export Studio rate control: lanczos upscale (in filter graph) + fps-aware bitrate ladder.
+  const ladder = p.w >= 3840 ? (fps >= 50 ? { b: 55, max: 70, buf: 110 } : { b: 45, max: 60, buf: 90 })
+    : p.w >= 1920 || p.h >= 1920 ? (fps >= 50 ? { b: 15, max: 20, buf: 30 } : { b: 12, max: 16, buf: 24 })
+    : p.w >= 1280 ? { b: 7, max: 10, buf: 14 } : { b: 4, max: 6, buf: 8 };
   if (targetBps) args.push('-b:v', String(targetBps), '-maxrate', String(targetBps), '-bufsize', String(targetBps * 2));
-  else if (opts.bitrate > 0) args.push('-b:v', opts.bitrate + 'M', '-maxrate', opts.bitrate + 'M', '-bufsize', (opts.bitrate*2) + 'M');
+  else if (opts.bitrate > 0) args.push('-b:v', opts.bitrate + 'M', '-maxrate', Math.round(opts.bitrate*1.27) + 'M', '-bufsize', (opts.bitrate*2) + 'M');
   else if (enc.startsWith('libx')) {
-    args.push('-crf', String(p.crf));
-    if (p.w >= 3840) args.push('-maxrate', '50M', '-bufsize', '100M');
-    else if (p.w >= 1920) args.push('-maxrate', '25M', '-bufsize', '50M');
-  }
-  else args.push('-b:v', (p.w>=3840?45:p.w>=1920?20:p.w>=1280?10:5)+'M', '-maxrate', (p.w>=3840?50:p.w>=1920?25:12)+'M', '-bufsize', (p.w>=3840?100:50)+'M');
+    args.push('-crf', String(opts.crf > 0 ? opts.crf : p.crf), '-b:v', ladder.b + 'M',
+      '-maxrate', ladder.max + 'M', '-bufsize', ladder.buf + 'M');
+  } else if (enc.includes('nvenc')) {
+    args.push('-cq', '20', '-b:v', ladder.b + 'M', '-maxrate', ladder.max + 'M', '-bufsize', ladder.buf + 'M');
+  } else if (enc.includes('qsv')) {
+    args.push('-global_quality', '20', '-b:v', ladder.b + 'M', '-maxrate', ladder.max + 'M', '-bufsize', ladder.buf + 'M');
+  } else if (enc.includes('amf')) {
+    args.push('-rc', 'cqp', '-qp_i', '20', '-qp_p', '20', '-b:v', ladder.b + 'M', '-maxrate', ladder.max + 'M', '-bufsize', ladder.buf + 'M');
+  } else args.push('-b:v', ladder.b + 'M', '-maxrate', ladder.max + 'M', '-bufsize', ladder.buf + 'M');
   args.push('-pix_fmt', 'yuv420p', '-r', String(fps), '-t', totalDur.toFixed(3),
     '-movflags', '+faststart', outFile);
-  return { args, duration: totalDur, format, outFile, targetBps: targetBps || undefined };
+  return { args, duration: totalDur, format, outFile, targetBps: targetBps || undefined, w: p.w, h: p.h, fps, encoder: enc };
 }
 
 let hwCache = null;
@@ -631,11 +639,20 @@ function runExport(project, outFile, presetKey, ffmpegPath, onProgress) {
     exportCancelled = false;
     const proc = spawn(ffmpegPath || 'ffmpeg', built.args);
     activeProcs.add(proc);
-    let err = '';
+    let err = ''; const t0 = Date.now();
     proc.stderr.on('data', d => {
-      err += d;
-      const m = String(d).match(/time=(\d+):(\d+):([\d.]+)/);
-      if (m && onProgress) onProgress(Math.min(99, Math.round(((+m[1])*3600+(+m[2])*60+(+m[3])) / built.duration * 100)));
+      err += d; if (err.length > 200000) err = err.slice(-100000);
+      const txt = String(d);
+      const m = txt.match(/time=(\d+):(\d+):([\d.]+)/);
+      if (m && onProgress) {
+        const sec = (+m[1])*3600+(+m[2])*60+(+m[3]);
+        const pct = Math.min(99, Math.round(sec / Math.max(0.1, built.duration) * 100));
+        const fm = txt.match(/frame=\s*(\d+)/), sm = txt.match(/speed=\s*([\d.]+)x/);
+        const elapsed = (Date.now()-t0)/1000;
+        onProgress({ pct, frame: fm ? +fm[1] : null, speed: sm ? +sm[1] : null,
+          renderedSec: sec, duration: built.duration, elapsed,
+          eta: pct > 0 ? Math.max(0, elapsed*(100-pct)/pct) : null });
+      }
     });
     proc.on('error', e => { activeProcs.delete(proc); reject(exportCancelled ? new Error('Export cancelled') : e); });
     proc.on('close', code => { activeProcs.delete(proc);
@@ -647,8 +664,8 @@ function runExport(project, outFile, presetKey, ffmpegPath, onProgress) {
         const rx = new RegExp('^' + base.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/%\d*d/, '\\d+') + '$');
         try { for (const f of fs.readdirSync(dir)) if (rx.test(f)) { exists = true; size += fs.statSync(path.join(dir, f)).size; } } catch (e) {}
       } else if (fs.existsSync(effOut)) { exists = true; size = fs.statSync(effOut).size; }
-      return code === 0 && exists
-        ? resolve({ outFile: effOut, size, format: built.format, encoder: (presetKey&&presetKey.encoder)||'cpu' })
+      return code === 0 && exists && size > 0
+        ? resolve({ outFile: effOut, size, format: built.format, encoder: built.encoder || (presetKey&&presetKey.encoder)||'cpu', w: built.w, h: built.h, fps: built.fps, duration: built.duration, audioOnly: !!built.audioOnly, renderSec: (Date.now()-t0)/1000 })
         : reject(new Error('FFmpeg export failed: ' + err.slice(-800))); });
   });
 }

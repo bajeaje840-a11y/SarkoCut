@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   cancelExport: () => ipcRenderer.invoke('cancel-export'),
   showInFolder: f => ipcRenderer.invoke('show-in-folder', f),
   openPath: f => ipcRenderer.invoke('open-path', f),
+  openExternal: u => ipcRenderer.invoke('open-external', u),
   // v8.0 Pro Studio additions
   systemStats: () => ipcRenderer.invoke('system-stats'),
   cacheInfo: () => ipcRenderer.invoke('cache-info'),

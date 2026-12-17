@@ -27,6 +27,7 @@ function ffmpegPath() {
   return fs.existsSync(local) ? local : exe;
 }
 let win, previewWin = null;
+let cachedExportDir = '';
 function installDisplayMediaHandler() {
   try {
     if (!session.defaultSession.setDisplayMediaRequestHandler) return;
@@ -135,19 +136,48 @@ ipcMain.handle('make-proxy', async (e, file) => {
 });
 ipcMain.handle('choose-folder', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openDirectory','createDirectory'] });
-  return r.canceled ? null : r.filePaths[0];
+  if (r.canceled) return null; cachedExportDir = r.filePaths[0]; return cachedExportDir;
 });
+// Export Studio: output folder is chosen ONCE via Browse (choose-folder) and cached
+// by the renderer in exportConfig.outputPath. Final Export NEVER re-opens a file
+// dialog: with no cached folder it renders straight into Videos/SarkoCut Exports.
+function verifyExportTarget(dir, preset, project) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.accessSync(dir, fs.constants.W_OK);
+  const probe = path.join(dir, '.sarkocut-write-test');
+  fs.writeFileSync(probe, 'ok'); fs.unlinkSync(probe);
+  try { // disk space vs rough estimate (bitrate ladder x duration, min 50MB headroom)
+    const st = fs.statfsSync(dir);
+    const free = Number(st.bavail) * Number(st.bsize);
+    const dur = Math.max(1, ...((project && project.tracks && project.tracks.video) || [])
+      .map(c => ((c.out ?? c.duration ?? 0) - (c.in || 0)) / (c.speed || 1)), 1);
+    const mbps = preset && preset.audioOnly ? 0.32
+      : preset && preset.preset === '4k' ? 55 : preset && preset.preset === '720p' ? 7 : 15;
+    const est = dur * mbps * 1024 * 1024 / 8;
+    if (free < est + 50 * 1024 * 1024)
+      throw new Error('Not enough disk space in ' + dir + ' (free ' +
+        (free/1073741824).toFixed(2) + ' GB, export needs about ' + (est/1073741824).toFixed(2) + ' GB)');
+  } catch (e) { if (/Not enough disk/.test(e.message)) throw e; }
+}
 ipcMain.handle('export', async (e, project, preset) => {
-  const ext = preset && preset.audioOnly ? 'mp3' : preset && preset.format === 'mov' ? 'mov' : 'mp4';
-  const safe = String((preset && preset.name) || 'sarko-export').replace(/[^\w\- ]+/g,'').trim() || 'sarko-export';
-  if (preset && preset.dir) {
-    const out = path.join(preset.dir, safe + '.' + ext);
-    return exportProject(project, out, preset, ffmpegPath(), pct => win.webContents.send('export-progress', pct));
-  }
-  const r = await dialog.showSaveDialog(win, { defaultPath: safe + '.' + ext,
-    filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
-  if (r.canceled) return null;
-  return exportProject(project, r.filePath, preset, ffmpegPath(), pct => win.webContents.send('export-progress', pct));
+  preset = preset || {};
+  const ext = preset.audioOnly ? 'mp3'
+    : preset.format === 'gif' ? 'gif' : preset.format === 'mov' ? 'mov' : 'mp4';
+  const safe = String(preset.name || 'sarko-export').replace(/[^\w\- ]+/g,'').trim() || 'sarko-export';
+  const dir = preset.dir || cachedExportDir ||
+    path.join(app.getPath('videos'), 'SarkoCut Exports');
+  verifyExportTarget(dir, preset, project);
+  cachedExportDir = dir;
+  const out = path.join(dir, safe + '.' + ext);
+  const r = await exportProject(project, out, preset, ffmpegPath(),
+    info => win.webContents.send('export-progress', info));
+  if (!r || !(r.size > 0)) throw new Error('Export produced an empty file: ' + out);
+  return r;
+});
+ipcMain.handle('open-external', async (e, url) => {
+  const ok = ['https://www.youtube.com/upload', 'https://www.facebook.com/'];
+  if (!ok.some(u => String(url).startsWith(u))) throw new Error('Blocked external URL');
+  await shell.openExternal(url); return true;
 });
 ipcMain.handle('import-subtitle', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'],

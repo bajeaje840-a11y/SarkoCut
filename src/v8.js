@@ -855,17 +855,16 @@ function chaptersText(){const ms=[...(project.markers||[])].sort((a,b)=>a.t-b.t)
    name:($('projName').value||'project')+'-'+(exportQueue.length+1),
    project:JSON.parse(JSON.stringify(project)),
    opts:{preset:$('exRes').value,codec:$('exCodec').value,format:$('exFormat').value,
-    fps:+$('exFps').value,bitrate:+$('exBitrate').value,...window._v8ExportOpts()}});
+    fps:+$('exFps').value,bitrate:+$('exBitrate').value,audioOnly:$('exAudioOnly').checked,...window._v8ExportOpts()}});
   paintQueue();status('Added to batch render queue ('+exportQueue.length+')');};
- $('v8QueueRun').onclick=async()=>{if(!exportQueue.length){status('Queue is empty');return;}
-  closeExport();const dir=await bridge.chooseFolder();
-  if(!dir){status('Batch cancelled — no folder chosen');return;}
+ $('v8QueueRun').onclick=async()=>{if(!exportQueue.length){status('Queue is empty — add a job first');return;}
+  closeExport();const dir=(window.exportConfig&&window.exportConfig.outputPath)||($('exDir')&&$('exDir').value)||undefined;
   let done=0;for(const job of[...exportQueue]){
    status('Batch rendering '+(done+1)+'/'+exportQueue.length+': '+job.name);
    try{await bridge.exportVideo(job.project,{...job.opts,dir,name:job.name});done++;}
    catch(e){status('Batch job failed: '+job.name+' — '+e.message);break;}}
   exportQueue.length=0;paintQueue();
-  status('✅ Batch queue finished: '+done+' rendered to '+dir);};
+  status('✅ Batch queue finished: '+done+' rendered to '+(dir||'Videos/SarkoCut Exports'));};
  $('v8Chapters').onclick=async()=>{const txt=chaptersText();
   await saveText('youtube-chapters.txt',txt);status('Chapters exported:\n'+txt.split('\n')[0]+'…');};
  $('v8Collect').onclick=async()=>{if(!api.collectArchive){status('Collect needs desktop app');return;}
