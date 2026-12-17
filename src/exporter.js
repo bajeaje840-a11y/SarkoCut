@@ -560,14 +560,14 @@ function buildArgs(project, outFile, presetKey = '1080p') {
   }
   if (format === 'gif') {
     args.push('-map', `[${vOut}]`, '-an', '-loop', '0', '-t', totalDur.toFixed(3), outFile);
-    return { args, duration: totalDur, format, outFile };
+    return { args, duration: totalDur, format, outFile, w: p.w, h: p.h, fps: num(opts.fps)>0?num(opts.fps):15, encoder: 'gif-palette' };
   }
   if (format === 'pngseq') {
     const pattern = /%\d*d/.test(outFile) ? outFile
       : outFile.replace(/(\.png)?$/i, '-%04d.png');
     args.push('-map', `[${vOut}]`, '-an', '-c:v', 'png', '-r', String(fps),
       '-t', totalDur.toFixed(3), pattern);
-    return { args, duration: totalDur, format, outFile: pattern };
+    return { args, duration: totalDur, format, outFile: pattern, w: p.w, h: p.h, fps, encoder: 'png' };
   }
   // mp4 / mov
   const prores = format === 'mov' && opts.codec === 'prores';

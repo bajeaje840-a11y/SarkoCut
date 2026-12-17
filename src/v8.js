@@ -149,8 +149,8 @@ $('v8CacheBtn').onclick=async()=>{
 $('v8UpdateBtn').onclick=async()=>{status('Checking GitHub for updates…');
  try{const u=api.checkUpdate?await api.checkUpdate():
    await(await fetch('https://api.github.com/repos/bajeaje840-a11y/SarkoCut/releases/latest')).json();
-  const tag=u.tag_name||u.tag;status(tag?'Latest release: '+tag+' (this build: v8.0.0)':'No release info');
-  if(u.html_url||u.url)window.open(u.html_url||u.url,'_blank');
+  const tag=u.tag_name||u.tag;status(tag?('Latest release: '+tag+' (this build: v'+(u.currentVersion||'8.1.0')+')'+(u.updateAvailable?' — update available!':' — you are up to date')):'No release info');
+  if(u.updateAvailable&&(u.html_url||u.url))window.open(u.html_url||u.url,'_blank');
  }catch(e){status('Update check failed (offline?): '+e.message);}};
 $('v8DualBtn').onclick=async()=>{if(api.openPreviewWindow){await api.openPreviewWindow();
   status('Preview detached to second monitor (or new window)');}
@@ -842,7 +842,7 @@ function chaptersText(){const ms=[...(project.markers||[])].sort((a,b)=>a.t-b.t)
   whatsapp25:{preset:'720p',targetMB:25},whatsapp50:{preset:'1080p',targetMB:50},
   gif:{preset:'720p',format:'gif',fps:15},pngseq:{preset:'1080p',format:'pngseq'}};
  window._v8ExportOpts=function(){const p=PRESETS[$('v8Preset').value]||{};
-  return{...p,post:$('v8Post').value||undefined};};
+  return{targetMB:p.targetMB,post:$('v8Post').value||undefined};};
  $('v8SaveProfile').onclick=()=>{const name=$('v8ProfileName').value.trim()||'My Profile';
   const profiles=ls.get('sarkocut-export-profiles',[]);
   profiles.push({name,preset:$('exRes').value,codec:$('exCodec').value,
@@ -852,21 +852,29 @@ function chaptersText(){const ms=[...(project.markers||[])].sort((a,b)=>a.t-b.t)
   $('v8QueueList').innerHTML=exportQueue.map((q,i)=>
    (i+1)+'. '+esc(q.name)+' ('+esc(q.opts.preset||'1080p')+')').join('<br>');};
  $('v8QueueAdd').onclick=()=>{exportQueue.push({
-   name:($('projName').value||'project')+'-'+(exportQueue.length+1),
+   name:($('projName').value||'project')+'-'+Date.now().toString(36)+'-'+(exportQueue.length+1),
    project:JSON.parse(JSON.stringify(project)),
    opts:{preset:$('exRes').value,codec:$('exCodec').value,format:$('exFormat').value,
     fps:+$('exFps').value,bitrate:+$('exBitrate').value,audioOnly:$('exAudioOnly').checked,...window._v8ExportOpts()}});
   paintQueue();status('Added to batch render queue ('+exportQueue.length+')');};
- $('v8QueueRun').onclick=async()=>{if(!exportQueue.length){status('Queue is empty — add a job first');return;}
+ let queueRunning=false;
+ $('v8QueueRun').onclick=async()=>{if(queueRunning){status('Batch queue already running');return;}
+  if(!exportQueue.length){status('Queue is empty — add a job first');return;}
+  queueRunning=true;$('v8QueueRun').disabled=true;
   closeExport();const dir=(window.exportConfig&&window.exportConfig.outputPath)||($('exDir')&&$('exDir').value)||undefined;
-  let done=0;for(const job of[...exportQueue]){
-   status('Batch rendering '+(done+1)+'/'+exportQueue.length+': '+job.name);
-   try{await bridge.exportVideo(job.project,{...job.opts,dir,name:job.name});done++;}
-   catch(e){status('Batch job failed: '+job.name+' — '+e.message);break;}}
-  exportQueue.length=0;paintQueue();
-  status('✅ Batch queue finished: '+done+' rendered to '+(dir||'Videos/SarkoCut Exports'));};
- $('v8Chapters').onclick=async()=>{const txt=chaptersText();
-  await saveText('youtube-chapters.txt',txt);status('Chapters exported:\n'+txt.split('\n')[0]+'…');};
+  let done=0;const total=exportQueue.length;
+  try{while(exportQueue.length){const job=exportQueue[0];
+   status('Batch rendering '+(done+1)+'/'+total+': '+job.name);
+   const r=await bridge.exportVideo(job.project,{...job.opts,dir,name:job.name});
+   if(!r||!(r.size>0))throw new Error('empty output');
+   exportQueue.shift();done++;paintQueue();}
+   status('✅ Batch queue finished: '+done+' rendered to '+(dir||'Videos/SarkoCut Exports'));}
+  catch(e){paintQueue();status('❌ Batch job failed (kept in queue): '+e.message);}
+  finally{queueRunning=false;$('v8QueueRun').disabled=false;paintQueue();}};
+ $('v8Chapters').onclick=async()=>{try{const txt=chaptersText();
+  const r=await saveText('youtube-chapters.txt',txt);
+  status(r?('Chapters exported:\n'+txt.split('\n')[0]+'…'):'Chapters export cancelled');}
+  catch(e){status('❌ Chapters failed: '+e.message);}};
  $('v8Collect').onclick=async()=>{if(!api.collectArchive){status('Collect needs desktop app');return;}
   status('Collecting project media…');
   try{const r=await api.collectArchive(JSON.stringify(project));

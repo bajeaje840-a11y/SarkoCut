@@ -90,6 +90,8 @@
     if (e.target && e.target.id === 'exAudioOnly') applyAudioOnly();
   });
   applyAudioOnly();
+  var fpsSel=$id('exFps');
+  if(fpsSel&&!fpsSel.querySelector('option[value="15"]')){var o15=document.createElement('option');o15.value='15';o15.textContent='15';fpsSel.insertBefore(o15,fpsSel.firstChild);}
 
   /* Browse: pick once, cache immediately. Never called by Final Export. */
   window.chooseExportDir = async function () {
@@ -122,15 +124,17 @@
   });
 
   /* Lower buttons: async, guarded, never freeze the UI. */
-  function guard(id, fn) {
-    var b = $id(id); if (!b) return;
-    b.onclick = function () {
+  function guard(id) {
+    var b = $id(id); if (!b || !b.onclick || b.dataset.guarded) return;
+    var fn = b.onclick; b.dataset.guarded = '1';
+    b.onclick = function (ev) {
       if (b.disabled) return; b.disabled = true;
-      Promise.resolve().then(fn).catch(function (e) {
+      Promise.resolve().then(function(){return fn.call(b,ev);}).catch(function (e) {
         if (window.status) status('❌ ' + (e && e.message || e));
       }).finally(function () { b.disabled = false; });
     };
   }
+  ['v8SaveProfile','v8QueueAdd','v8Chapters','v8Collect','v8Update2'].forEach(guard);
   /* ---------- progress + fireworks success modal ---------- */
   var sm = document.createElement('div'); sm.id = 'exportStudioModal';
   sm.innerHTML =
@@ -160,6 +164,7 @@
     return String(Math.floor(s / 3600)).padStart(2, '0') + ':' +
       String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
   }
+  function escHtml(x){return String(x).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function fmtSize(b) {
     if (b >= 1073741824) return (b / 1073741824).toFixed(2) + ' GB';
     if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
@@ -212,7 +217,7 @@
       if (lastPct < 100) {
         var el = (Date.now() - t0) / 1000;
         var eta = lastPct > 0 ? el * (100 - lastPct) / lastPct : null;
-        $id('esStats').dataset.clock = 'Elapsed ' + fmtTime(el) + (eta != null ? ' • ETA ' + fmtTime(eta) : '');
+        if(lastPct===0)$id('esStats').textContent='Rendering… Elapsed '+fmtTime(el);
       }
     }, 500);
   }
@@ -229,12 +234,12 @@
         ' (' + r.w + '×' + r.h + ') @ ' + (r.fps || opts.fps || 30) + ' FPS • High Quality Upscaler Active (Lanczos)';
     $id('esStats').innerHTML = '✅ <b>100% Export Complete</b> — rendered in ' + fmtTime(r.renderSec || (Date.now() - t0) / 1000);
     $id('esMeta').innerHTML =
-      '<div><b>File Name:</b> ' + String(r.outFile).split(/[\\/]/).pop() + '</div>' +
+      '<div><b>File Name:</b> ' + escHtml(String(r.outFile).split(/[\\/]/).pop()) + '</div>' +
       '<div><b>File Size:</b> <span style="font-weight:700">' + fmtSize(r.size) + '</span> (actual valid size)</div>' +
       '<div><b>Resolution &amp; FPS:</b> ' + resLine + '</div>' +
       '<div><b>Format &amp; Codec:</b> ' + (r.audioOnly ? 'MP3 / libmp3lame 320 kbps' : encName) + '</div>' +
       '<div><b>Duration:</b> ' + fmtTime(r.duration) + ' • Render Time: ' + fmtTime(r.renderSec || 0) + '</div>' +
-      '<div><b>Output Location:</b> ' + r.outFile + '</div>';
+      '<div><b>Output Location:</b> ' + escHtml(r.outFile) + '</div>';
     $id('esMeta').style.display = 'block';
     $id('esCancel').style.display = 'none';
     ['esFolder', 'esPlay', 'esShare', 'esClose'].forEach(function (i) { $id(i).style.display = ''; });

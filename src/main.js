@@ -162,13 +162,13 @@ function verifyExportTarget(dir, preset, project) {
 ipcMain.handle('export', async (e, project, preset) => {
   preset = preset || {};
   const ext = preset.audioOnly ? 'mp3'
-    : preset.format === 'gif' ? 'gif' : preset.format === 'mov' ? 'mov' : 'mp4';
+    : preset.format === 'gif' ? 'gif' : preset.format === 'mov' ? 'mov' : preset.format === 'pngseq' ? 'png' : 'mp4';
   const safe = String(preset.name || 'sarko-export').replace(/[^\w\- ]+/g,'').trim() || 'sarko-export';
   const dir = preset.dir || cachedExportDir ||
     path.join(app.getPath('videos'), 'SarkoCut Exports');
   verifyExportTarget(dir, preset, project);
   cachedExportDir = dir;
-  const out = path.join(dir, safe + '.' + ext);
+  const out = path.join(dir, preset.format === 'pngseq' && !preset.audioOnly ? safe + '-%04d.png' : safe + '.' + ext);
   const r = await exportProject(project, out, preset, ffmpegPath(),
     info => win.webContents.send('export-progress', info));
   if (!r || !(r.size > 0)) throw new Error('Export produced an empty file: ' + out);
@@ -202,7 +202,7 @@ ipcMain.handle('save-asset', async (e, data, name) => {
 });
 
 ipcMain.handle('cancel-export', () => cancelActiveExport());
-ipcMain.handle('show-in-folder', (e, file) => { if (file) shell.showItemInFolder(file); return !!file; });
+ipcMain.handle('show-in-folder', (e, file) => { if (file) shell.showItemInFolder(String(file).replace(/%0?4d/, '0001')); return !!file; });
 ipcMain.handle('open-path', async (e, file) => file ? shell.openPath(file) : 'no file');
 
 // ---------------------------------------------------------------------------
