@@ -3714,5 +3714,11 @@ main{padding:9px 10px 5px;background:#0d1219}
  .mediaCard .thumb{height:46px}
  #tlTools{height:36px}
 }
+/* audit fixes: rail fully visible, modals scroll inside viewport */
+.railBtn{min-height:50px;padding:5px 2px}
+.railBtn .ic{font-size:17px}
+#exportModal,.aiModal,#guideModal,#exportStudioModal{padding:14px;box-sizing:border-box}
+#exportModal .exCard,.aiCard,.guideCard,.v8card,.esCard{max-height:calc(100vh - 28px);overflow-y:auto}
+@media(max-height:820px){.railBtn{min-height:34px}}
 </style>
 </body></html>
